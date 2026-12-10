@@ -4,12 +4,24 @@
  */
 package coil3
 
+import javax.inject.Inject
+import org.gradle.api.DefaultTask
 import org.gradle.api.Project
+import org.gradle.api.file.ArchiveOperations
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.DuplicatesStrategy
+import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.findByType
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.support.uppercaseFirstChar
-import org.jetbrains.compose.web.tasks.UnpackSkikoWasmRuntimeTask
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 
@@ -48,7 +60,7 @@ private fun Collection<KotlinJsIrTarget>.configureExperimentalWebApplication(pro
 
         val taskName = "unpackSkikoWasmRuntime${it.targetName.uppercaseFirstChar()}"
         val unpackRuntime = project.tasks.register<UnpackSkikoWasmRuntimeTask>(taskName) {
-            skikoRuntimeFiles = skikoJsWasmRuntimeConfiguration
+            skikoRuntimeFiles.from(skikoJsWasmRuntimeConfiguration)
             outputDir.set(unpackedRuntimeDir)
         }
         project.tasks.named(mainCompilation.processResourcesTaskName).configure {
@@ -56,6 +68,32 @@ private fun Collection<KotlinJsIrTarget>.configureExperimentalWebApplication(pro
         }
         project.tasks.named(testCompilation.processResourcesTaskName).configure {
             dependsOn(unpackRuntime)
+        }
+    }
+}
+
+@CacheableTask
+internal abstract class UnpackSkikoWasmRuntimeTask : DefaultTask() {
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val skikoRuntimeFiles: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val archiveOperations: ArchiveOperations
+
+    @get:Inject
+    abstract val fileSystemOperations: FileSystemOperations
+
+    @TaskAction
+    fun unpack() {
+        fileSystemOperations.copy {
+            from(skikoRuntimeFiles.files.map(archiveOperations::zipTree))
+            into(outputDir)
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
         }
     }
 }

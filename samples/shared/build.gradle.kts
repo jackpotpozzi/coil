@@ -32,13 +32,13 @@ kotlin {
                 api(libs.google.material)
             }
         }
-        appleMain {
+        matching { it.name == "appleMain" }.configureEach {
             dependencies {
                 api(projects.coilNetworkKtor3)
                 api(libs.ktor3.engine.darwin)
             }
         }
-        jsMain {
+        matching { it.name == "jsMain" }.configureEach {
             dependencies {
                 api(projects.coilNetworkKtor3)
             }
@@ -48,7 +48,7 @@ kotlin {
                 api(projects.coilNetworkOkhttp)
             }
         }
-        named("wasmJsMain") {
+        matching { it.name == "wasmJsMain" }.configureEach {
             dependencies {
                 api(projects.coilNetworkKtor3)
             }

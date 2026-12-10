@@ -40,7 +40,7 @@ kotlin {
                 api(libs.skiko)
             }
         }
-        named("jsCommonMain") {
+        matching { it.name == "jsCommonMain" }.configureEach {
             dependencies {
                 implementation(libs.kotlinx.browser)
             }

@@ -1,5 +1,13 @@
 pluginManagement {
     repositories {
+        maven {
+            val envPath = System.getenv("COMPOSE_NATIVE_LOCAL_REPO")?.takeIf { it.isNotBlank() }
+            val localRepoDir = envPath
+                ?.let(::File)
+                ?.takeIf { it.isAbsolute && (it.exists() || !envPath.contains('\\') || File.separatorChar == '\\') }
+                ?: settingsDir.resolve("../.m2")
+            url = localRepoDir.toURI()
+        }
         google()
         mavenCentral()
         gradlePluginPortal()

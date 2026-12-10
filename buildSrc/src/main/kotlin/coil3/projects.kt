@@ -6,10 +6,13 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.LibraryExtension
 import com.android.build.api.dsl.TestExtension
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
+import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.JavadocJar.Dokka
 import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
+import java.io.File
 import org.gradle.api.Project
+import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
@@ -93,7 +96,7 @@ fun Project.androidLibrary(
         setupDokka()
         setupPublishing {
             val platform = if (project.plugins.hasPlugin("org.jetbrains.kotlin.multiplatform")) {
-                KotlinMultiplatform(Dokka("dokkaGenerate"))
+                KotlinMultiplatform(javadocJar = releaseJavadocJar())
             } else {
                 AndroidSingleVariantLibrary()
             }
@@ -152,10 +155,16 @@ fun Project.multiplatformAndroidLibrary(
         apply(plugin = "com.vanniktech.maven.publish.base")
         setupDokka()
         setupPublishing {
-            configure(KotlinMultiplatform(Dokka("dokkaGenerate")))
+            configure(KotlinMultiplatform(javadocJar = releaseJavadocJar()))
         }
     }
 }
+
+private fun Project.isReleaseSigningEnabled(): Boolean =
+    providers.gradleProperty("RELEASE_SIGNING_ENABLED").orNull?.toBooleanStrictOrNull() == true
+
+private fun Project.releaseJavadocJar(): JavadocJar =
+    if (isReleaseSigningEnabled()) Dokka("dokkaGenerate") else JavadocJar.Empty()
 
 fun Project.setupPublishing(
     action: MavenPublishBaseExtension.() -> Unit = {},
@@ -163,8 +172,23 @@ fun Project.setupPublishing(
     extensions.configure<MavenPublishBaseExtension> {
         pomFromGradleProperties()
         publishToMavenCentral()
-        signAllPublications()
+        if (isReleaseSigningEnabled()) {
+            signAllPublications()
+        }
         action()
+    }
+    extensions.configure<PublishingExtension> {
+        repositories {
+            maven {
+                name = "LocalM2"
+                val envPath = System.getenv("COMPOSE_NATIVE_LOCAL_REPO")?.takeIf { it.isNotBlank() }
+                val localRepoDir = envPath
+                    ?.let(::File)
+                    ?.takeIf { it.isAbsolute && (it.exists() || !envPath.contains('\\') || File.separatorChar == '\\') }
+                    ?: rootProject.layout.projectDirectory.dir("../.m2").asFile
+                url = localRepoDir.toURI()
+            }
+        }
     }
 }
 

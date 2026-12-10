@@ -16,6 +16,14 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 buildscript {
     repositories {
+        maven {
+            val envPath = System.getenv("COMPOSE_NATIVE_LOCAL_REPO")?.takeIf { it.isNotBlank() }
+            val localRepoDir = envPath
+                ?.let(::File)
+                ?.takeIf { it.isAbsolute && (it.exists() || !envPath.contains('\\') || File.separatorChar == '\\') }
+                ?: rootDir.resolve("../.m2")
+            url = localRepoDir.toURI()
+        }
         google()
         mavenCentral()
     }
@@ -54,6 +62,14 @@ dependencies {
 
 allprojects {
     repositories {
+        maven {
+            val envPath = System.getenv("COMPOSE_NATIVE_LOCAL_REPO")?.takeIf { it.isNotBlank() }
+            val localRepoDir = envPath
+                ?.let(::File)
+                ?.takeIf { it.isAbsolute && (it.exists() || !envPath.contains('\\') || File.separatorChar == '\\') }
+                ?: rootDir.resolve("../.m2")
+            url = localRepoDir.toURI()
+        }
         google()
         mavenCentral()
     }
@@ -128,10 +144,14 @@ allprojects {
     }
 
     // https://youtrack.jetbrains.com/issue/CMP-5831
+    val skikoVersionOverride = providers.gradleProperty("coil.skikoVersionOverride").orNull
     configurations.all {
         resolutionStrategy.eachDependency {
             if (requested.group == "org.jetbrains.kotlinx" && requested.name == "atomicfu") {
                 useVersion(libs.versions.atomicfu.get())
+            }
+            if (skikoVersionOverride != null && requested.group == "org.jetbrains.skiko") {
+                useVersion(skikoVersionOverride)
             }
         }
     }
