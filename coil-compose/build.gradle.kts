@@ -10,12 +10,14 @@ plugins {
 
 val enableAndroid = providers.gradleProperty("coil.enableAndroid")
     .orNull?.toBooleanStrictOrNull() ?: true
+val enableJvm = providers.gradleProperty("coil.enableJvm")
+    .orNull?.toBooleanStrictOrNull() ?: true
 
 if (enableAndroid) {
     apply(plugin = "com.android.kotlin.multiplatform.library")
 }
 
-addAllMultiplatformTargets(libs.versions.skiko)
+addAllMultiplatformTargets(libs.versions.skiko, enableJvm = enableJvm)
 multiplatformAndroidLibrary(name = "coil3.compose.singleton")
 
 kotlin {

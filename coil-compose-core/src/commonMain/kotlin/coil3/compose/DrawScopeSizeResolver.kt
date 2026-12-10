@@ -9,7 +9,6 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.internal.toSizeOrNull
 import coil3.size.Size as CoilSize
 import coil3.size.SizeResolver
-import kotlin.js.JsName
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
@@ -29,8 +28,10 @@ fun rememberDrawScopeSizeResolver(): DrawScopeSizeResolver {
 }
 
 @ExperimentalCoilApi
-@JsName("newDrawScopeSizeResolver")
-fun DrawScopeSizeResolver(): DrawScopeSizeResolver = RealDrawScopeSizeResolver()
+expect fun DrawScopeSizeResolver(): DrawScopeSizeResolver
+
+@ExperimentalCoilApi
+internal fun createDrawScopeSizeResolver(): DrawScopeSizeResolver = RealDrawScopeSizeResolver()
 
 /**
  * A special [SizeResolver] that waits until [AsyncImagePainter.onDraw] to return the

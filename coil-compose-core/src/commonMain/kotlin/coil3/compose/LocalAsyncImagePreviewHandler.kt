@@ -12,8 +12,6 @@ import coil3.compose.AsyncImagePainter.State.Success
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import kotlin.jvm.JvmField
-import kotlin.jvm.JvmName
 
 @ExperimentalCoilApi
 val LocalAsyncImagePreviewHandler = staticCompositionLocalOf {
@@ -26,7 +24,7 @@ val LocalAsyncImagePreviewHandler = staticCompositionLocalOf {
  */
 @ExperimentalCoilApi
 @Stable
-fun interface AsyncImagePreviewHandler {
+expect fun interface AsyncImagePreviewHandler {
 
     suspend fun handle(
         imageLoader: ImageLoader,
@@ -34,25 +32,26 @@ fun interface AsyncImagePreviewHandler {
     ): AsyncImagePainter.State
 
     companion object {
-        @JvmField val Default = AsyncImagePreviewHandler { imageLoader, request ->
-            when (val result = imageLoader.execute(request)) {
-                is SuccessResult -> Success(result.image.asPainter(request.context), result)
-                is ErrorResult -> Error(result.image?.asPainter(request.context), result)
-            }
-        }
+        val Default: AsyncImagePreviewHandler
     }
 }
+
+@ExperimentalCoilApi
+internal fun createDefaultAsyncImagePreviewHandler(): AsyncImagePreviewHandler =
+    AsyncImagePreviewHandler { imageLoader, request ->
+        when (val result = imageLoader.execute(request)) {
+            is SuccessResult -> Success(result.image.asPainter(request.context), result)
+            is ErrorResult -> Error(result.image?.asPainter(request.context), result)
+        }
+    }
 
 /**
  * Convenience function that creates an [AsyncImagePreviewHandler] that returns an [Image].
  */
 @ExperimentalCoilApi
-@JvmName("AsyncImagePreviewHandlerNotNull")
-inline fun AsyncImagePreviewHandler(
+expect inline fun AsyncImagePreviewHandler(
     crossinline image: suspend (request: ImageRequest) -> Image,
-) = AsyncImagePreviewHandler { _, request ->
-    image(request).let { Success(it.asPainter(request.context), SuccessResult(it, request)) }
-}
+): AsyncImagePreviewHandler
 
 @Deprecated(
     message = "Migrate to the AsyncImagePreviewHandler constructor that returns a not null Image. " +

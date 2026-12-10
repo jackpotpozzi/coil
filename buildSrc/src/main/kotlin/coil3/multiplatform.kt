@@ -16,9 +16,9 @@ fun Project.addAllMultiplatformTargets(
     enableWasm: Boolean = true,
     enableNativeLinux: Boolean = true,
     enableNativeWindows: Boolean = true,
+    enableJvm: Boolean = true,
 ) {
-    val enableJvmTarget = providers.gradleProperty("coil.enableJvm")
-        .orNull?.toBooleanStrictOrNull() ?: true
+    val enableJvmTarget = enableJvm
     val enableJsTarget = providers.gradleProperty("coil.enableJs")
         .orNull?.toBooleanStrictOrNull() ?: true
     val enableWasmTarget = enableWasm && (
