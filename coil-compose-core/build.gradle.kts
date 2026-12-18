@@ -20,8 +20,12 @@ if (enableAndroid) {
     apply(plugin = "androidx.baselineprofile.consumer")
 }
 
-addAllMultiplatformTargets(libs.versions.skiko, enableJvm = enableJvm)
-multiplatformAndroidLibrary(name = "coil3.compose.core")
+addAllMultiplatformTargets(enableTvos = false, enableJvm = enableJvm)
+multiplatformAndroidLibrary(name = "coil3.compose.core") {
+    androidResources {
+        enable = true
+    }
+}
 
 kotlin {
     sourceSets {
@@ -53,6 +57,7 @@ kotlin {
                 dependencies {
                     implementation(projects.internal.testUtils)
                     implementation(libs.bundles.test.android)
+                    implementation(libs.androidx.test.espresso)
                     implementation(libs.compose.ui.test.junit4)
                 }
             }
@@ -61,16 +66,15 @@ kotlin {
 }
 
 if (enableAndroid) {
+    dependencies {
+        add("baselineProfile", projects.internal.benchmark)
+    }
+
     extensions.configure<BaselineProfileConsumerExtension> {
         mergeIntoMain = true
         saveInSrc = true
         filter {
             include("coil3.compose.**")
-        }
-        variants {
-            create("androidMain") {
-                from(project(":internal:benchmark"))
-            }
         }
     }
 }

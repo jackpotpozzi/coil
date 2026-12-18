@@ -6,7 +6,7 @@ plugins {
     id("kotlin-multiplatform")
 }
 
-addAllMultiplatformTargets(libs.versions.skiko)
+addAllMultiplatformTargets()
 multiplatformAndroidLibrary(name = "sample.common") {
     androidResources {
         enable = true
@@ -25,6 +25,7 @@ kotlin {
         androidMain {
             dependencies {
                 api(projects.coilNetworkOkhttp)
+                api(projects.coilNetworkHttpengine)
                 api(projects.coilGif)
                 api(projects.coilVideo)
                 api(libs.androidx.core)

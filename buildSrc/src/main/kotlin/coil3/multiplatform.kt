@@ -1,21 +1,25 @@
 package coil3
 
 import org.gradle.api.Project
-import org.gradle.api.Task
-import org.gradle.api.provider.Provider
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.invoke
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
+import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsBinaryMode.DEVELOPMENT
+import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsTargetDsl
+import org.jetbrains.kotlin.gradle.targets.js.npm.npmProject
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+import org.jetbrains.kotlin.konan.target.Family
 
 fun Project.addAllMultiplatformTargets(
-    skikoVersion: Provider<String>,
     enableWasm: Boolean = true,
     enableNativeLinux: Boolean = true,
     enableNativeWindows: Boolean = true,
+    enableTvos: Boolean = true,
     enableJvm: Boolean = true,
 ) {
     val enableJvmTarget = enableJvm
@@ -64,8 +68,7 @@ fun Project.addAllMultiplatformTargets(
                             enabled = false
                         }
                     }
-                    binaries.executable()
-                    binaries.library()
+                    configureWebBinaries(includeLibrary = true)
                 }
             }
 
@@ -110,14 +113,18 @@ fun Project.addAllMultiplatformTargets(
                             enabled = false
                         }
                     }
-                    binaries.executable()
-                    binaries.library()
+                    configureWebBinaries(includeLibrary = true)
                 }
             }
 
             if (enableAppleTargets) {
                 iosArm64()
                 iosSimulatorArm64()
+
+                if (enableTvos) {
+                    tvosArm64()
+                    tvosSimulatorArm64()
+                }
 
                 macosArm64()
             }
@@ -132,20 +139,31 @@ fun Project.addAllMultiplatformTargets(
             if (enableWindowsTarget) {
                 mingwX64()
             }
+
+            if (System.getProperty("os.name").startsWith("Windows")) {
+                targets.withType<KotlinNativeTarget>().configureEach {
+                    if (konanTarget.family == Family.LINUX) {
+                        // Skip linking Linux test binaries as well as running them on Windows.
+                        binaries.withType<TestExecutable>().configureEach {
+                            linkTaskProvider.configure { enabled = false }
+                        }
+                        val linuxTargetName = name
+                        tasks.withType<KotlinNativeTest>().configureEach {
+                            if (targetName == linuxTargetName) enabled = false
+                        }
+                    }
+                }
+            }
         }
 
         if (enableJsTarget || enableWasmTarget) {
-            applyKotlinJsImplicitDependencyWorkaround(
-                enableJs = enableJsTarget,
-                enableWasm = enableWasmTarget,
-            )
-            createSkikoWasmJsRuntimeDependency(skikoVersion)
+            createSkikoWasmJsRuntimeDependency()
         }
         if (enableLinuxTarget) {
             configureSkikoLinuxTestLinker()
         }
         if (enableWindowsTarget) {
-            configureSkikoMingwTestRuntime(skikoVersion)
+            configureSkikoMingwTestRuntime()
         }
     }
 }
@@ -170,11 +188,17 @@ private fun Project.configureSkikoLinuxTestLinker() {
     }
 }
 
-private fun Project.configureSkikoMingwTestRuntime(skikoVersion: Provider<String>) {
+private fun Project.configureSkikoMingwTestRuntime() {
     val skikoMingwRuntimeConfig = configurations.create("skikoMingwX64Runtime") {
         isCanBeConsumed = false
         isCanBeResolved = true
     }
+    val skikoVersion = extensions
+        .getByType(VersionCatalogsExtension::class.java)
+        .named("libs")
+        .findVersion("skiko")
+        .get()
+        .requiredVersion
     val effectiveSkikoVersion = providers
         .gradleProperty("coil.skikoVersionOverride")
         .orElse(skikoVersion)
@@ -204,48 +228,21 @@ private fun Project.configureSkikoMingwTestRuntime(skikoVersion: Provider<String
     }
 }
 
-// https://youtrack.jetbrains.com/issue/KT-56025
-fun Project.applyKotlinJsImplicitDependencyWorkaround(
-    enableJs: Boolean = true,
-    enableWasm: Boolean = true,
-) {
-    tasks {
-        if (enableJs) {
-            val configureJs: Task.() -> Unit = {
-                dependsOn(named("jsDevelopmentLibraryCompileSync"))
-                dependsOn(named("jsDevelopmentExecutableCompileSync"))
-                dependsOn(named("jsProductionLibraryCompileSync"))
-                dependsOn(named("jsProductionExecutableCompileSync"))
-                dependsOn(named("jsTestTestDevelopmentExecutableCompileSync"))
-
-                dependsOn(getByPath(":coil:jsDevelopmentLibraryCompileSync"))
-                dependsOn(getByPath(":coil:jsDevelopmentExecutableCompileSync"))
-                dependsOn(getByPath(":coil:jsProductionLibraryCompileSync"))
-                dependsOn(getByPath(":coil:jsProductionExecutableCompileSync"))
-                dependsOn(getByPath(":coil:jsTestTestDevelopmentExecutableCompileSync"))
-            }
-            named("jsBrowserProductionWebpack").configure(configureJs)
-            named("jsBrowserProductionLibraryDistribution").configure(configureJs)
-            named("jsNodeProductionLibraryDistribution").configure(configureJs)
-        }
-
-        if (enableWasm) {
-            val configureWasmJs: Task.() -> Unit = {
-                dependsOn(named("wasmJsDevelopmentLibraryCompileSync"))
-                dependsOn(named("wasmJsDevelopmentExecutableCompileSync"))
-                dependsOn(named("wasmJsProductionLibraryCompileSync"))
-                dependsOn(named("wasmJsProductionExecutableCompileSync"))
-                dependsOn(named("wasmJsTestTestDevelopmentExecutableCompileSync"))
-
-                dependsOn(getByPath(":coil:wasmJsDevelopmentLibraryCompileSync"))
-                dependsOn(getByPath(":coil:wasmJsDevelopmentExecutableCompileSync"))
-                dependsOn(getByPath(":coil:wasmJsProductionLibraryCompileSync"))
-                dependsOn(getByPath(":coil:wasmJsProductionExecutableCompileSync"))
-                dependsOn(getByPath(":coil:wasmJsTestTestDevelopmentExecutableCompileSync"))
-            }
-            named("wasmJsBrowserProductionWebpack").configure(configureWasmJs)
-            named("wasmJsBrowserProductionLibraryDistribution").configure(configureWasmJs)
-            named("wasmJsNodeProductionLibraryDistribution").configure(configureWasmJs)
+// https://youtrack.jetbrains.com/issue/KT-68813
+fun KotlinJsTargetDsl.configureWebBinaries(includeLibrary: Boolean = false) {
+    val executables = binaries.executable()
+    val otherBinaries = if (includeLibrary) {
+        executables + binaries.library().filter { it.mode == DEVELOPMENT }
+    } else {
+        executables.filter { it.mode == DEVELOPMENT }
+    }
+    for (binary in otherBinaries) {
+        // Keep the npm package's kotlin/ entry point for its primary production binary.
+        // Other binaries need sibling directories so their sync tasks can't overwrite it.
+        val directoryName = "kotlin-${binary.name}"
+        val outputDirectory = binary.compilation.npmProject.dir.map { it.dir(directoryName).asFile }
+        binary.linkSyncTask.configure {
+            destinationDirectory.set(outputDirectory)
         }
     }
 }

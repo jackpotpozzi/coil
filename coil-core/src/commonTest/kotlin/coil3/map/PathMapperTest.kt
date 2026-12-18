@@ -1,6 +1,5 @@
 package coil3.map
 
-import coil3.filePath
 import coil3.request.Options
 import coil3.test.utils.RobolectricTest
 import coil3.test.utils.context
@@ -8,7 +7,6 @@ import coil3.toUri
 import coil3.util.SCHEME_FILE
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import okio.Path
 import okio.Path.Companion.toPath
 
 class PathMapperTest : RobolectricTest() {
@@ -24,13 +22,9 @@ class PathMapperTest : RobolectricTest() {
     /** Regression test: https://github.com/coil-kt/coil/issues/1344 */
     @Test
     fun parsesPoundCharacterCorrectly() {
-        val path = if (Path.DIRECTORY_SEPARATOR == "/") {
-            "/sdcard/fi#le.jpg"
-        } else {
-            "C:\\sdcard\\fi#le.jpg"
-        }
-        val file = path.toPath()
-        assertEquals(path, mapper.map(file, Options(context)).filePath)
+        val path = "/sdcard/fi#le.jpg"
+        val file = "/sdcard/fi#le.jpg".toPath()
+        assertEquals(path, mapper.map(file, Options(context)).path)
     }
 
     /** Regression test: https://github.com/coil-kt/coil/issues/1513 */

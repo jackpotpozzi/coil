@@ -12,6 +12,7 @@ val publicModules = setOf(
     "coil-network-ktor2",
     "coil-network-ktor3",
     "coil-network-okhttp",
+    "coil-network-httpengine",
     "coil-network-cache-control",
     "coil-gif",
     "coil-svg",
@@ -27,6 +28,9 @@ val Project.targetSdk: Int
 
 val Project.compileSdk: Int
     get() = intProperty("compileSdk")
+
+val Project.compileSdkMinor: Int
+    get() = intProperty("compileSdkMinor")
 
 val Project.groupId: String
     get() = stringProperty("GROUP")

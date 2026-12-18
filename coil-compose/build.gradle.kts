@@ -17,8 +17,12 @@ if (enableAndroid) {
     apply(plugin = "com.android.kotlin.multiplatform.library")
 }
 
-addAllMultiplatformTargets(libs.versions.skiko, enableJvm = enableJvm)
-multiplatformAndroidLibrary(name = "coil3.compose.singleton")
+addAllMultiplatformTargets(enableTvos = false, enableJvm = enableJvm)
+multiplatformAndroidLibrary(name = "coil3.compose.singleton") {
+    androidResources {
+        enable = true
+    }
+}
 
 kotlin {
     sourceSets {

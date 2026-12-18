@@ -1,3 +1,4 @@
+import coil3.JsWasmTestService
 import coil3.enableComposeMetrics
 import coil3.groupId
 import coil3.publicModules
@@ -6,13 +7,17 @@ import com.diffplug.gradle.spotless.SpotlessExtension
 import dev.drewhamilton.poko.gradle.PokoPluginExtension
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.dsl.abi.BinariesSource
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
+import org.jetbrains.kotlin.gradle.tasks.IncrementalSyncTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+import org.jetbrains.kotlin.konan.target.HostManager
 
 buildscript {
     repositories {
@@ -60,6 +65,24 @@ dependencies {
     }
 }
 
+val jsWasmTestService = gradle.sharedServices.registerIfAbsent(
+    "jsWasmTests",
+    JsWasmTestService::class,
+) {
+    if (System.getenv("CI").toBoolean()) {
+        // Limit max parallelism to 1 to avoid resource contention on CI.
+        maxParallelUsages.set(1)
+    }
+}
+
+val isXcode272 = providers.exec {
+    commandLine("/usr/bin/xcodebuild", "-version")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { output ->
+    val version = output.substringBefore('\n').removePrefix("Xcode ")
+    version == "27.2" || version.startsWith("27.2.")
+}
+
 allprojects {
     repositories {
         maven {
@@ -93,15 +116,27 @@ allprojects {
         compilerOptions.moduleName.set(compilerOptions.moduleName.get().replace(':', '_'))
     }
 
-    // Target Kotlin 2.2.
+    // Target Kotlin 2.3.
     tasks.withType<KotlinCompile>().configureEach {
-        compilerOptions.apiVersion = KotlinVersion.KOTLIN_2_2
-        compilerOptions.languageVersion = KotlinVersion.KOTLIN_2_2
+        compilerOptions.apiVersion = KotlinVersion.KOTLIN_2_3
+        compilerOptions.languageVersion = KotlinVersion.KOTLIN_2_3
     }
 
-    // https://issuetracker.google.com/issues/411739086?pli=1
-    tasks.withType<AbstractTestTask>().configureEach {
-        failOnNoDiscoveredTests = false
+    plugins.withId("org.jetbrains.kotlin.multiplatform") {
+        if (!HostManager.hostIsMac) return@withId
+        extensions.configure<KotlinMultiplatformExtension> {
+            targets.withType<KotlinNativeTarget>().configureEach {
+                if (!konanTarget.family.isAppleFamily) return@configureEach
+
+                binaries.configureEach {
+                    if (debuggable && isXcode272.get()) {
+                        // Use a locally built cache to avoid Xcode 27.2 dSYM warnings.
+                        // https://youtrack.jetbrains.com/issue/KT-90461
+                        binaryOption("perFileCacheForStdlib", "false")
+                    }
+                }
+            }
+        }
     }
 
     // Uninstall test APKs after running instrumentation tests.
@@ -116,6 +151,7 @@ allprojects {
     extensions.configure<SpotlessExtension> {
         kotlin {
             target("**/*.kt", "**/*.kts")
+            targetExclude("**/build/**", "docs/api/**")
             ktlint(libs.versions.ktlint.get()).editorConfigOverride(ktlintRules)
             endWithNewline()
             leadingTabsToSpaces()
@@ -163,11 +199,19 @@ allprojects {
 
     // Skiko's runtime files are ESM-only so preload our shim to let Node require them during tests.
     tasks.withType<KotlinJsTest>().configureEach {
+        usesService(jsWasmTestService)
         nodeJsArgs.add("--require")
         val skikoMjsWorkaround = rootProject.layout.projectDirectory
             .file("gradle/nodejs/registerSkikoMjsWorkaround.cjs")
             .asFile
         nodeJsArgs.add(skikoMjsWorkaround.absolutePath)
+    }
+
+    afterEvaluate {
+        // Main and test resources both include the same Skiko runtime files in JS/Wasm test bundles.
+        tasks.withType<IncrementalSyncTask>().matching { it.name.contains("Test") }.configureEach {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
     }
 }
 

@@ -1,4 +1,14 @@
 pluginManagement {
+    // Settings plugins are resolved before version catalog accessors are available.
+    val versions = file("gradle/libs.versions.toml").readLines()
+    fun version(name: String) = versions.first { it.startsWith("$name = ") }
+        .substringAfter('"').substringBefore('"')
+
+    plugins {
+        id("com.android.settings") version version("android-gradle-plugin")
+    }
+    settings.extra["androidNdkVersion"] = version("android-ndk")
+
     repositories {
         maven {
             val envPath = System.getenv("COMPOSE_NATIVE_LOCAL_REPO")?.takeIf { it.isNotBlank() }
@@ -12,6 +22,14 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+}
+
+plugins {
+    id("com.android.settings")
+}
+
+android {
+    ndkVersion = settings.extra["androidNdkVersion"] as String
 }
 
 rootProject.name = "coil-root"
@@ -29,6 +47,7 @@ include(
     "coil-network-ktor2",
     "coil-network-ktor3",
     "coil-network-okhttp",
+    "coil-network-httpengine",
     "coil-network-cache-control",
     "coil-gif",
     "coil-lint",
@@ -36,6 +55,7 @@ include(
     "coil-video",
     "coil-bom",
     "coil-test",
+    "coil-version-catalog",
 )
 
 // Private modules

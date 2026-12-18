@@ -32,7 +32,7 @@ class CustomCacheInterceptor(
         val value = cache.get(chain.request.data.toString())
         if (value != null) {
             return SuccessResult(
-                image = value.bitmap.asImage(),
+                image = value,
                 request = chain.request,
                 dataSource = DataSource.MEMORY_CACHE,
             )
@@ -42,7 +42,7 @@ class CustomCacheInterceptor(
 }
 ```
 
-Interceptors are an advanced feature that let you wrap an `ImageLoader`'s image pipeline with custom logic. Their design is heavily based on [OkHttp's `Interceptor` interface](https://square.github.io/okhttp/interceptors/#interceptors).
+Interceptors are an advanced feature that let you wrap an `ImageLoader`'s image pipeline with custom logic. Their design is heavily based on [OkHttp's `Interceptor` interface](https://lysine.dev/okhttp/interceptors/#interceptors).
 
 See [Interceptor](/coil/api/coil-core/coil3.intercept/-interceptor) for more information.
 

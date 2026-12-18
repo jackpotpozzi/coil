@@ -5,8 +5,8 @@
 A typical Compose UI project will want to import:
 
 ```kotlin
-implementation("io.coil-kt.coil3:coil-compose:3.6.3")
-implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
 ```
 
 After that's imported you can load images from the network using `AsyncImage`:
@@ -19,15 +19,15 @@ AsyncImage(
 ```
 
 !!! Note
-    If you use Compose Multiplatform, you'll need to use Ktor instead of OkHttp. See [here](network.md#ktor-network-engines) for how to do that.
+    OkHttp supports Android and desktop JVM. For shared networking code that also targets iOS or the web, see [Ktor network engines](network.md#ktor-network-engines).
 
 ## Android Views
 
 If you use Android Views instead of Compose UI import:
 
 ```kotlin
-implementation("io.coil-kt.coil3:coil:3.6.3")
-implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
+implementation("io.coil-kt.coil3:coil:3.7.0")
+implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
 ```
 
 After that's imported you can load images from the network using the `ImageView.load` extension function:
@@ -96,7 +96,7 @@ val image = bitmap.asImage()
 It's also interoperable with Compose UI's `Painter` class. This extension function requires importing the `coil-compose-core` artifact:
 
 ```kotlin
-val painter = image.asPainter()
+val painter = image.asPainter(LocalPlatformContext.current)
 ```
 
 !!! Note
@@ -110,12 +110,16 @@ Here's a list of the main artifacts Coil has published to `mavenCentral()`:
 * `io.coil-kt.coil3:coil-core`: A subset of `io.coil-kt.coil3:coil` which **does not** include the singleton `ImageLoader` and related extension functions.
 * `io.coil-kt.coil3:coil-compose`: The default [Compose UI](https://www.jetbrains.com/compose-multiplatform/) artifact which depends on `io.coil-kt.coil3:coil` and `io.coil-kt.coil3:coil-compose-core`. It includes overloads for `AsyncImage`, `rememberAsyncImagePainter`, and `SubcomposeAsyncImage` that use the singleton `ImageLoader`.
 * `io.coil-kt.coil3:coil-compose-core`: A subset of `io.coil-kt.coil3:coil-compose` which does not include functions that depend on the singleton `ImageLoader`.
+* `io.coil-kt.coil3:coil-network-core` provides `NetworkClient` and `NetworkFetcher` for integrating a custom networking library. See [Network Images](network.md).
 * `io.coil-kt.coil3:coil-network-okhttp`: Includes support for fetching images from the network using [OkHttp](https://github.com/square/okhttp).
 * `io.coil-kt.coil3:coil-network-ktor2`: Includes support for fetching images from the network using [Ktor 2](https://github.com/ktorio/ktor).
 * `io.coil-kt.coil3:coil-network-ktor3`: Includes support for fetching images from the network using [Ktor 3](https://github.com/ktorio/ktor).
+* `io.coil-kt.coil3:coil-network-httpengine`: Includes support for fetching images from the network using Android's [HttpEngine](https://developer.android.com/reference/android/net/http/HttpEngine). Requires Android API 34 or higher, or S SDK Extension 7 or higher on Android API 31–33.
 * `io.coil-kt.coil3:coil-network-cache-control`: Includes support for respecting [`Cache-Control` headers](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control) when fetching images from the network.
 * `io.coil-kt.coil3:coil-gif`: Includes two [decoders](/coil/api/coil-core/coil3.decode/-decoder) to support decoding GIFs. See [GIFs](gifs.md) for more details.
 * `io.coil-kt.coil3:coil-svg`: Includes a [decoder](/coil/api/coil-core/coil3.decode/-decoder) to support decoding SVGs. See [SVGs](svgs.md) for more details.
 * `io.coil-kt.coil3:coil-video`: Includes a [decoder](/coil/api/coil-core/coil3.decode/-decoder) to support decoding frames from [any of Android's supported video formats](https://developer.android.com/guide/topics/media/media-formats#video-codecs). See [videos](videos.md) for more details.
 * `io.coil-kt.coil3:coil-test`: Includes classes to support testing. See [testing](testing.md) for more details.
+* `io.coil-kt.coil3:coil-lint` provides Coil's Android lint checks. The Android variant of `coil-core` bundles these checks automatically.
 * `io.coil-kt.coil3:coil-bom`: Includes a [bill of materials](https://docs.gradle.org/7.2/userguide/platforms.html#sub:bom_import). Importing `coil-bom` allows you to depend on other Coil artifacts without specifying a version.
+* `io.coil-kt.coil3:coil-version-catalog` provides type-safe Gradle dependency aliases for Coil libraries. Import it in `settings.gradle` or `settings.gradle.kts`. See [Gradle version catalogs](https://docs.gradle.org/current/userguide/version_catalogs.html).

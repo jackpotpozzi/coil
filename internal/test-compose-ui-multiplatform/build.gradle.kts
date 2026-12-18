@@ -10,8 +10,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-addAllMultiplatformTargets(libs.versions.skiko, enableNativeLinux = false, enableNativeWindows = false)
-multiplatformAndroidLibrary(name = "coil3.test.composeuimultiplatform")
+addAllMultiplatformTargets(enableNativeLinux = false, enableNativeWindows = false, enableTvos = false)
+multiplatformAndroidLibrary(name = "coil3.test.composeuimultiplatform") {
+    androidResources {
+        enable = true
+    }
+}
 
 kotlin {
     sourceSets {

@@ -9,7 +9,7 @@ plugins {
     id("androidx.baselineprofile.consumer")
 }
 
-addAllMultiplatformTargets(libs.versions.skiko)
+addAllMultiplatformTargets()
 multiplatformAndroidLibrary(name = "coil3.core") {
     androidResources {
         enable = true
@@ -82,14 +82,11 @@ baselineProfile {
         exclude("coil3.svg.**")
         exclude("coil3.video.**")
     }
-    variants {
-        create("androidMain") {
-            from(project(":internal:benchmark"))
-        }
-    }
 }
 
 dependencies {
+    baselineProfile(projects.internal.benchmark)
+
     lintPublish(projects.coilLint) {
         isTransitive = false
     }

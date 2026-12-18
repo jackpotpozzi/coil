@@ -3,7 +3,7 @@
 To add support for [Compose UI](https://www.jetbrains.com/compose-multiplatform/), import the extension library:
 
 ```kotlin
-implementation("io.coil-kt.coil3:coil-compose:3.6.3")
+implementation("io.coil-kt.coil3:coil-compose:3.7.0")
 ```
 
 Then use the `AsyncImage` composable to load and display an image:
@@ -155,7 +155,7 @@ That said, it's possible to create custom transitions in Compose by observing `A
 ```kotlin
 val painter = rememberAsyncImagePainter("https://example.com/image.jpg")
 
-val state by painter.state.collectAsState()
+val state = painter.state.collectAsState().value
 if (state is AsyncImagePainter.State.Success && state.result.dataSource != DataSource.MEMORY_CACHE) {
     // Perform the transition animation.
 }

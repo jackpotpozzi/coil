@@ -4,13 +4,11 @@ import coil3.Image
 import coil3.memory.MemoryCache.Key
 import coil3.test.utils.FakeImage
 import coil3.util.forEachIndices
-import kotlin.experimental.ExperimentalNativeApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@OptIn(ExperimentalNativeApi::class)
 class WeakMemoryCacheTest {
 
     private val weakMemoryCache = RealWeakMemoryCache()
@@ -109,6 +107,31 @@ class WeakMemoryCacheTest {
         weakMemoryCache.garbageCollect(image1)
 
         // All the values are invalidated.
+        assertNull(weakMemoryCache.get(Key("key")))
+    }
+
+    @Test
+    fun smallestImageInsertedLastIsNotDropped() {
+        val imageLarge = reference(FakeImage())
+        val imageMedium = reference(FakeImage())
+        val imageSmall = reference(FakeImage())
+
+        // Insert largest first, smallest last.
+        weakMemoryCache.set(Key("key"), imageLarge, emptyMap(), 300)
+        weakMemoryCache.set(Key("key"), imageMedium, emptyMap(), 200)
+        weakMemoryCache.set(Key("key"), imageSmall, emptyMap(), 100)
+
+        // Largest should be returned first.
+        assertEquals(imageLarge, weakMemoryCache.get(Key("key"))?.image)
+        weakMemoryCache.garbageCollect(imageLarge)
+
+        assertEquals(imageMedium, weakMemoryCache.get(Key("key"))?.image)
+        weakMemoryCache.garbageCollect(imageMedium)
+
+        // The smallest image must still be retrievable.
+        assertEquals(imageSmall, weakMemoryCache.get(Key("key"))?.image)
+        weakMemoryCache.garbageCollect(imageSmall)
+
         assertNull(weakMemoryCache.get(Key("key")))
     }
 

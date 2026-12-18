@@ -5,12 +5,13 @@ By default, Coil 3.x does not include support for loading images from the networ
 To add support for fetching images from the network import **only one of the following**:
 
 ```kotlin
-implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3") // Only available on Android/JVM.
-implementation("io.coil-kt.coil3:coil-network-ktor2:3.6.3")
-implementation("io.coil-kt.coil3:coil-network-ktor3:3.6.3")
+implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0") // Only available on Android/JVM.
+implementation("io.coil-kt.coil3:coil-network-ktor2:3.7.0")
+implementation("io.coil-kt.coil3:coil-network-ktor3:3.7.0")
+implementation("io.coil-kt.coil3:coil-network-httpengine:3.7.0") // Requires Android API 34+ or S SDK Extension 7+.
 ```
 
-If you use OkHttp, that's it. Once imported, network URLs like `https://example.com/image.jpg` will automatically be supported. If you use Ktor, you need to add supported engines for each platform (see below).
+If you use OkHttp or HttpEngine, that's it. Once imported, network URLs like `https://example.com/image.jpg` will automatically be supported. If you use Ktor, you need to add supported engines for each platform (see below).
 
 ## Ktor network engines
 
@@ -55,7 +56,28 @@ val imageLoader = ImageLoader.Builder(context)
 ```
 
 !!! Note
-    If you already have a built `OkHttpClient`, use [`newBuilder()`](https://square.github.io/okhttp/5.x/okhttp/okhttp3/-ok-http-client/#customize-your-client-with-newbuilder) to build a new client that shares resources with the original.
+    If you already have a built `OkHttpClient`, use [`newBuilder()`](https://lysine.dev/okhttp/5.x/okhttp/okhttp3/-ok-http-client/#customize-your-client-with-newbuilder) to build a new client that shares resources with the original.
+
+## Using HttpEngine with an ImageLoader
+
+`HttpEngine` is available on Android API 34 and newer, and on API 31–33 with S SDK Extension 7 or newer. To use it, add `coil-network-httpengine` and register its fetcher in your `ImageLoader`.
+
+```kotlin
+import coil3.ImageLoader
+import coil3.network.httpengine.HttpEngineNetworkFetcherFactory
+import coil3.network.httpengine.isHttpEngineAvailable
+import coil3.util.CoilUtils
+
+val imageLoader = ImageLoader.Builder(context)
+    .components {
+        if (CoilUtils.isHttpEngineAvailable()) {
+            add(HttpEngineNetworkFetcherFactory())
+        }
+    }
+    .build()
+```
+
+If you don't register a network fetcher manually, Coil's service loader picks the first available network client from OkHttp, Ktor 3, Ktor 2, and HttpEngine, in that order.
 
 ## Cache-Control support
 
@@ -90,7 +112,7 @@ val request = ImageRequest.Builder(context)
 imageLoader.execute(request)
 ```
 
-Or you can create an OkHttp [`Interceptor`](https://square.github.io/okhttp/interceptors/) that sets headers for every request executed by your `ImageLoader`:
+Or you can create an OkHttp [`Interceptor`](https://lysine.dev/okhttp/interceptors/) that sets headers for every request executed by your `ImageLoader`:
 
 ```kotlin
 class RequestHeaderInterceptor(
@@ -99,11 +121,8 @@ class RequestHeaderInterceptor(
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val headers = Headers.Builder()
-            .set("Cache-Control", "no-cache")
-            .build()
         val request = chain.request().newBuilder()
-            .headers(headers)
+            .header(name, value)
             .build()
         return chain.proceed(request)
     }
@@ -112,10 +131,9 @@ class RequestHeaderInterceptor(
 val imageLoader = ImageLoader.Builder(context)
     .components {
         add(
-            OkHttpNetworkFetcher(
+            OkHttpNetworkFetcherFactory(
                 callFactory = {
                     OkHttpClient.Builder()
-                        // This header will be added to every image request.
                         .addNetworkInterceptor(RequestHeaderInterceptor("Cache-Control", "no-cache"))
                         .build()
                 },

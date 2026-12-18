@@ -94,7 +94,7 @@ class UriTest {
 
     @Test
     fun malformed() {
-        val uri = "#something:/test/relative/image.jpg".toUri()
+        val uri = "#something:/test/relative/image.jpg".toUri(separator = "/")
         assertNull(uri.scheme)
         assertNull(uri.authority)
         assertNull(uri.path)
@@ -106,7 +106,7 @@ class UriTest {
 
     @Test
     fun veryMalformed() {
-        val uri = "/#02dkfj;anc%%2".toUri()
+        val uri = "/#02dkfj;anc%%2".toUri(separator = "/")
         assertNull(uri.scheme)
         assertNull(uri.authority)
         assertEquals("/", uri.path)
@@ -187,7 +187,7 @@ class UriTest {
 
     @Test
     fun noPath() {
-        val uri = "https://example.com?a=b#c".toUri()
+        val uri = "https://example.com?a=b#c".toUri(separator = "/")
         assertEquals("https", uri.scheme)
         assertEquals("example.com", uri.authority)
         assertNull(uri.path)
@@ -235,8 +235,46 @@ class UriTest {
     }
 
     @Test
+    fun pathStartingWithColon() {
+        val uri = "custom::value".toUri(separator = "/")
+        assertEquals("custom", uri.scheme)
+        assertEquals(":value", uri.path)
+    }
+
+    @Test
+    fun filePathStartingWithColon() {
+        val uri = "file::/tmp/image.svg".toUri(separator = "/")
+        assertEquals("file", uri.scheme)
+        assertEquals(":/tmp/image.svg", uri.path)
+        assertEquals(":/tmp/image.svg", uri.filePath)
+    }
+
+    /** Regression test: https://github.com/coil-kt/coil/issues/2833 */
+    @Test
+    fun jarFileUriWithWindowsDriveLetter() {
+        val uri = "jar:file:/C:/Users/me/app.jar!/composeResources/img.png".toUri(separator = "\\")
+        assertEquals("jar:file", uri.scheme)
+        assertEquals("", uri.authority)
+        assertEquals("/C:/Users/me/app.jar!/composeResources/img.png", uri.path)
+        assertEquals("C:\\Users\\me\\app.jar!\\composeResources\\img.png", uri.filePath)
+        assertNull(uri.query)
+        assertNull(uri.fragment)
+    }
+
+    @Test
+    fun fileUriWithWindowsDriveLetter() {
+        val uri = "file:/C:/Users/me/image.png".toUri(separator = "\\")
+        assertEquals("file", uri.scheme)
+        assertEquals("", uri.authority)
+        assertEquals("/C:/Users/me/image.png", uri.path)
+        assertEquals("C:\\Users\\me\\image.png", uri.filePath)
+        assertNull(uri.query)
+        assertNull(uri.fragment)
+    }
+
+    @Test
     fun ipv6() {
-        val uri = "http://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]/".toUri()
+        val uri = "http://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]/".toUri(separator = "/")
         assertEquals("http", uri.scheme)
         assertEquals("[2001:0db8:85a3:0000:0000:8a2e:0370:7334]", uri.authority)
         assertEquals("/", uri.path)
@@ -261,20 +299,20 @@ class UriTest {
     @Test
     fun blobWithHttpOrigin() {
         val string = "blob:http://localhost:8081/a3953f30-e6ef-47b6-8750-731ce8afe0f8"
-        val uri = string.toUri()
+        val uri = string.toUri(separator = "/")
         assertEquals(string, uri.toString())
     }
 
     @Test
     fun blobWithOpaqueOrigin() {
-        val uri = "blob:null/a3953f30-e6ef-47b6-8750-731ce8afe0f8".toUri()
+        val uri = "blob:null/a3953f30-e6ef-47b6-8750-731ce8afe0f8".toUri(separator = "/")
         assertEquals("blob", uri.scheme)
         assertEquals("blob:null/a3953f30-e6ef-47b6-8750-731ce8afe0f8", uri.toString())
     }
 
     @Test
     fun uriCopy() {
-        val uri = "http://localhost/test?q=1".toUri()
+        val uri = "http://localhost/test?q=1".toUri(separator = "/")
         val copiedUri = uri.newBuilder().build()
 
         assertEquals(uri.scheme, copiedUri.scheme)
@@ -304,7 +342,7 @@ class UriTest {
 
     @Test
     fun uriCopyAddsMultipleQueryField() {
-        val uri = "http://localhost/test?".toUri()
+        val uri = "http://localhost/test?".toUri(separator = "/")
         val modifiedUri = uri.newBuilder()
             .query("q=1&q=2&q=3")
             .build()
@@ -314,7 +352,7 @@ class UriTest {
 
     @Test
     fun uriCopyModifiesFields() {
-        val uri = "http://localhost/test?q=1#abc".toUri()
+        val uri = "http://localhost/test?q=1#abc".toUri(separator = "/")
         val modifiedUri = uri.newBuilder()
             .scheme("https")
             .query("q=2")

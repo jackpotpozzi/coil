@@ -18,7 +18,7 @@ Usage: ./test.sh [options]
 
 Options:
   --skip-checks                 Skip checkKotlinAbi and spotlessCheck.
-  --skip-instrumentation-tests  Skip connectedDebugAndroidTest.
+  --skip-instrumentation-tests  Skip Android device tests.
   --help, -h                    Show this help message.
 EOF
             exit 0
@@ -33,39 +33,20 @@ done
 test_tasks=(
     allTests
     testDebugUnitTest
-    validateDebugScreenshotTest
+    testDebugScreenshotTestDefaultTestSuite
     verifyPaparazziDebug
     verifyRoborazziAndroidHostTest
     verifyRoborazziJvm
-)
-
-if [[ "$skip_instrumentation_tests" != true ]]; then
-    test_tasks+=(connectedDebugAndroidTest)
-fi
-
-js_wasm_test_tasks=(
     jsTest
     wasmJsTest
 )
 
-js_wasm_excluded_tasks=(
-    -x jsBrowserTest
-    -x jsNodeTest
-    -x jsTest
-    -x wasmJsBrowserTest
-    -x wasmJsNodeTest
-    -x wasmJsTest
-)
-
-if [[ "$skip_checks" != true ]]; then
-    # Run separately to work around https://github.com/diffplug/spotless/issues/1572.
-    ./gradlew checkKotlinAbi spotlessCheck
+if [[ "$skip_instrumentation_tests" != true ]]; then
+    test_tasks+=(androidDeviceTest)
 fi
 
-# Run all non-JS/Wasm tests without a worker cap.
-./gradlew "${test_tasks[@]}" "${js_wasm_excluded_tasks[@]}"
+if [[ "$skip_checks" != true ]]; then
+    test_tasks=(checkKotlinAbi spotlessCheck "${test_tasks[@]}")
+fi
 
-# Constrain parallelism so JS/Wasm browser tests don't overwhelm local machines
-# and get stuck in Chrome/Karma restart loops.
-max_workers="${MAX_WORKERS:-1}"
-./gradlew --max-workers="$max_workers" "${js_wasm_test_tasks[@]}"
+./gradlew "${test_tasks[@]}"
